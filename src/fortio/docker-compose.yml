@@ -1,0 +1,129 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Official Fortio image
+    # (fortio/fortio on Docker Hub),
+    # version-pinned to 1.77.0 for
+    # amd64 and arm64 (verified from
+    # the Docker Hub API), not latest.
+    # The image is bundled unmodified.
+    # Fortio is Apache-2.0 licensed
+    # (upstream LICENSE bundled
+    # verbatim as upstream-LICENSE.txt)
+    # and Fortio is a trademark of its
+    # respective owners (see the
+    # .lang, disclosed in all 26
+    # languages). Fortio is a load
+    # testing tool: its web UI and
+    # REST API run HTTP load tests
+    # against a target you enter, and
+    # it also serves an HTTP echo
+    # endpoint for testing clients.
+    image: fortio/fortio:1.77.0
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The app data folder's data/data
+    # subfolder is mounted at
+    # /var/lib/fortio and holds saved
+    # load test results (JSON files,
+    # written when the UI's save
+    # option is on; verified live);
+    # data/config is mounted at
+    # /etc/fortio for optional dynamic
+    # flag files and may stay empty.
+    # An empty folder is safe on first
+    # start (verified live). Privacy:
+    # saved results, which can contain
+    # target URLs and labels you
+    # enter, stay in the app data
+    # folder, and deleting that folder
+    # deletes them.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data/config:/etc/fortio
+      - /Volume1/DockerAppData/__APP_ID__/data/data:/var/lib/fortio
+    # Web UI only: <NAS>:18603/fortio/
+    # (8080 inside the container).
+    # IMPORTANT, verified live: the
+    # UI and REST API have NO
+    # authentication and no password
+    # can be set in this package, and
+    # anyone who can reach the port
+    # can make the NAS run load tests
+    # against arbitrary targets,
+    # including other devices on your
+    # LAN and internet hosts. That is
+    # the tool's purpose, but it can
+    # be abused to flood a target from
+    # your NAS, so use it only on a
+    # trusted LAN, only against
+    # systems you own or are allowed
+    # to test, and never expose port
+    # 18603 to the internet. Fortio's
+    # extra servers are disabled in
+    # this package (verified live:
+    # nothing listens on them): the
+    # TCP echo and UDP echo ports
+    # (8078), the gRPC ping port
+    # (8079) and the HTTPS redirector
+    # port (8081) are all turned off,
+    # so the single published HTTP
+    # port is the only way in.
+    ports:
+      - "18603:8080"
+    # Third-party API disclosure:
+    # Fortio itself contacts no
+    # external service and sends no
+    # analytics or telemetry; it only
+    # connects to load test targets
+    # that you enter in the UI or REST
+    # API (verified live).
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+    # user: "65534:65534" (nobody) is
+    # used because the image has no
+    # dedicated user and the static
+    # Fortio binary needs no root; it
+    # only writes saved results into
+    # the app data folder. The command
+    # below is the image's own server
+    # mode with the data and config
+    # folders pointed at the app data
+    # mounts and the extra echo, gRPC
+    # and redirect servers disabled.
+    user: "65534:65534"
+    command:
+      - server
+      - -config-dir
+      - /etc/fortio
+      - -data-dir
+      - /var/lib/fortio
+      - -http-port
+      - "8080"
+      - -tcp-port
+      - disabled
+      - -udp-port
+      - disabled
+      - -grpc-port
+      - disabled
+      - -redirect-port
+      - disabled
+    # Healthcheck: Fortio's own curl
+    # mode fetches the UI on loopback
+    # (the image has no shell, curl,
+    # wget or nc; verified live: exit
+    # 0 against the running server,
+    # exit 1 against a wrong port).
+    # The server answers within a
+    # second of start (verified live).
+    healthcheck:
+      test: ["CMD", "/usr/bin/fortio", "curl", "http://127.0.0.1:8080/fortio/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18603
+    protocol: http
